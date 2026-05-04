@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SONIC DNA — Analizzatore Musicale AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Bungee+Shade&family=Bungee&family=Share+Tech+Mono&family=Permanent+Marker&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --pink: #ff006e;
+    --cyan: #00f5ff;
+    --lime: #b0ff00;
+    --orange: #ff6b00;
+    --purple: #bf00ff;
+    --yellow: #ffe600;
+    --dark: #050510;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--dark);
+    color: #fff;
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+    cursor: crosshair;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 10% 20%, rgba(255,0,110,0.12) 0%, transparent 50%),
+      radial-gradient(ellipse at 90% 80%, rgba(0,245,255,0.12) 0%, transparent 50%),
+      radial-gradient(ellipse at 50% 50%, rgba(191,0,255,0.07) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+    animation: bgPulse 8s ease-in-out infinite alternate;
+  }
+
+  @keyframes bgPulse { 0% { opacity:.6; } 100% { opacity:1; } }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,245,255,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,255,0.025) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper { position: relative; z-index: 1; max-width: 980px; margin: 0 auto; padding: 20px; }
+
+  /* ── HEADER ── */
+  header { text-align: center; padding: 50px 20px 30px; }
+
+  .logo-top {
+    font-size: 10px; letter-spacing: 7px; color: var(--cyan);
+    margin-bottom: 8px; animation: blink 2.5s step-end infinite;
+  }
+
+  @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:.25;} }
+
+  h1 {
+    font-family: 'Bungee Shade', cursive;
+    font-size: clamp(3rem, 10vw, 6.5rem);
+    line-height: .9;
+    background: linear-gradient(135deg, var(--pink), var(--cyan), var(--lime), var(--orange));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    filter: drop-shadow(0 0 28px rgba(255,0,110,.45));
+    animation: titleGlitch 12s infinite;
+  }
+
+  @keyframes titleGlitch {
+    0%,94%,100% { transform:none; }
+    95% { transform:translate(-3px,0) skewX(-4deg); filter:drop-shadow(0 0 28px rgba(0,245,255,.8)) hue-rotate(90deg); }
+    97% { transform:translate(3px,0) skewX(4deg); filter:drop-shadow(0 0 28px rgba(255,0,110,.8)) hue-rotate(-90deg); }
+  }
+
+  .subtitle {
+    font-family: 'Permanent Marker', cursive;
+    font-size: 1rem; color: var(--yellow); margin-top: 14px;
+    transform: rotate(-1deg); display: inline-block;
+    text-shadow: 3px 3px 0 var(--orange);
+  }
+
+  .counter-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(255,0,110,.1);
+    border: 2px solid var(--pink); border-radius: 50px;
+    padding: 7px 20px; margin-top: 18px;
+    font-size: .8rem; color: var(--pink);
+    box-shadow: 0 0 18px rgba(255,0,110,.25);
+  }
+
+  .counter-num {
+    font-family: 'Bungee', cursive; font-size: 1.3rem;
+    color: var(--lime); text-shadow: 0 0 8px var(--lime);
+    transition: all .3s;
+  }
+
+  /* ── SEARCH PANEL ── */
+  .panel {
+    background: rgba(5,5,20,.9);
+    border: 2px solid rgba(0,245,255,.25);
+    border-radius: 20px; padding: 28px;
+    margin: 20px 0;
+    box-shadow: 0 0 35px rgba(0,245,255,.07), inset 0 0 35px rgba(0,0,50,.4);
+    position: relative; overflow: visible;
+  }
+
+  .panel::before {
+    content: attr(data-label);
+    position: absolute; top: -11px; left: 20px;
+    background: var(--dark); padding: 0 10px;
+    font-size: .65rem; color: var(--cyan); letter-spacing: 3px;
+  }
+
+  .search-wrap { position: relative; }
+
+  .search-input {
+    width: 100%;
+    background: rgba(0,245,255,.04);
+    border: 2px solid rgba(0,245,255,.35);
+    border-radius: 12px; padding: 13px 18px;
+    color: #fff;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: .95rem; outline: none;
+    transition: all .3s; caret-color: var(--cyan);
+  }
+
+  .search-input:focus { border-color: var(--cyan); box-shadow: 0 0 22px rgba(0,245,255,.25); }
+  .search-input::placeholder { color: rgba(0,245,255,.35); }
+  .search-input:disabled { opacity:.4; cursor:not-allowed; }
+
+  /* ── AUTOCOMPLETE ── */
+  .ac-list {
+    position: absolute; top: calc(100% + 7px); left: 0; right: 0;
+    background: rgba(4,4,22,.98);
+    border: 2px solid var(--cyan); border-radius: 12px;
+    z-index: 200; display: none; overflow: hidden;
+    box-shadow: 0 10px 35px rgba(0,245,255,.25);
+  }
+
+  .ac-list.open { display: block; }
+
+  .ac-item {
+    display: flex; align-items: center; gap: 11px;
+    padding: 9px 14px; cursor: pointer;
+    border-bottom: 1px solid rgba(0,245,255,.08);
+    transition: background .15s;
+  }
+
+  .ac-item:last-child { border-bottom: none; }
+  .ac-item:hover { background: rgba(0,245,255,.08); }
+  .ac-item.added { opacity: .5; cursor: default; }
+
+  .ac-thumb {
+    width: 38px; height: 38px; border-radius: 6px;
+    object-fit: cover; border: 1px solid rgba(0,245,255,.25);
+    flex-shrink: 0; background: #111;
+  }
+
+  .ac-name { font-size: .82rem; color: #fff; font-weight: bold; }
+  .ac-sub { font-size: .72rem; color: var(--cyan); opacity: .7; margin-top: 1px; }
+  .ac-check { margin-left: auto; font-size: .7rem; color: var(--lime); }
+
+  /* ── SONGS GRID ── */
+  .songs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 12px; margin-top: 22px;
+  }
+
+  .song-card {
+    position: relative; aspect-ratio: 1;
+    border-radius: 12px; overflow: hidden;
+    border: 2px solid rgba(255,255,255,.1);
+    transition: transform .25s, border-color .25s;
+    animation: cardIn .38s cubic-bezier(.34,1.56,.64,1) both;
+  }
+
+  @keyframes cardIn {
+    from { opacity:0; transform:scale(.45) rotate(-8deg); }
+    to   { opacity:1; transform:scale(1) rotate(0deg); }
+  }
+
+  .song-card:hover { border-color: var(--pink); transform: translateY(-5px) scale(1.03); box-shadow: 0 10px 28px rgba(255,0,110,.35); }
+  .song-card img { width:100%; height:100%; object-fit:cover; display:block; }
+
+  .card-overlay {
+    position: absolute; inset: 0;
+    background: linear-gradient(to top, rgba(0,0,0,.88) 42%, transparent);
+    padding: 7px; display: flex; flex-direction: column; justify-content: flex-end;
+  }
+
+  .card-title { font-size: .68rem; color:#fff; line-height:1.25; font-weight:bold;
+    overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .card-artist { font-size: .6rem; color: var(--cyan); margin-top: 2px; }
+
+  .card-num {
+    position: absolute; top: 5px; left: 5px;
+    background: rgba(0,0,0,.7); color: var(--lime);
+    font-family: 'Bungee',cursive; font-size: .68rem;
+    width: 20px; height: 20px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--lime);
+  }
+
+  .card-del {
+    position: absolute; top: 5px; right: 5px;
+    background: rgba(255,0,110,.85); border: none; color: #fff;
+    width: 20px; height: 20px; border-radius: 50%;
+    font-size: .72rem; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity .15s;
+  }
+
+  .song-card:hover .card-del { opacity: 1; }
+
+  .error-msg {
+    display: none; margin-top: 12px; padding: 9px 14px;
+    background: rgba(255,0,110,.1); border: 1px solid var(--pink);
+    border-radius: 8px; color: var(--pink); font-size: .8rem;
+  }
+
+  .error-msg.show { display: block; }
+
+  /* ── ANALYZE BUTTON ── */
+  .analyze-section { text-align: center; margin: 28px 0; }
+
+  .btn-analyze {
+    background: linear-gradient(135deg, var(--pink), var(--purple));
+    border: none; color: #fff;
+    font-family: 'Bungee', cursive;
+    font-size: 1.25rem; padding: 16px 44px;
+    border-radius: 60px; cursor: pointer;
+    letter-spacing: 1.5px;
+    box-shadow: 0 0 35px rgba(255,0,110,.45), 0 0 70px rgba(191,0,255,.25);
+    transition: all .3s; position: relative; overflow: hidden;
+  }
+
+  .btn-analyze::before {
+    content: '';
+    position: absolute; top:-50%; left:-60%; width:40%; height:200%;
+    background: rgba(255,255,255,.25);
+    transform: skewX(-20deg);
+    transition: left .45s;
+  }
+
+  .btn-analyze:hover::before { left: 130%; }
+  .btn-analyze:hover:not(:disabled) { transform: scale(1.05); box-shadow: 0 0 55px rgba(255,0,110,.75), 0 0 100px rgba(191,0,255,.45); }
+  .btn-analyze:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+  .hint { font-size: .72rem; color: rgba(255,255,255,.35); margin-top: 9px; }
+
+  /* ── LOADING ── */
+  .loading { display: none; text-align: center; padding: 45px; }
+  .loading.show { display: block; }
+
+  .spinner {
+    display: inline-block; width: 72px; height: 72px; border-radius: 50%;
+    border: 4px solid transparent;
+    border-top-color: var(--pink);
+    border-right-color: var(--cyan);
+    border-bottom-color: var(--lime);
+    animation: spin .9s linear infinite; margin-bottom: 18px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-txt { font-size: .85rem; color: var(--cyan); animation: blink 1s step-end infinite; }
+
+  /* ── RESULTS ── */
+  .results { display: none; }
+  .results.show { display: block; }
+
+  .section-hdr {
+    font-size: .62rem; letter-spacing: 5px;
+    color: rgba(255,255,255,.35); text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  .analysis-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px; margin-bottom: 14px;
+  }
+
+  .stat-card {
+    border-radius: 14px; padding: 18px 16px;
+    border: 2px solid; animation: fadeUp .45s ease both;
+  }
+
+  @keyframes fadeUp { from{opacity:0;transform:translateY(14px);} to{opacity:1;transform:translateY(0);} }
+
+  .stat-card.pink  { border-color:var(--pink);  background:rgba(255,0,110,.07); }
+  .stat-card.cyan  { border-color:var(--cyan);  background:rgba(0,245,255,.06); }
+  .stat-card.lime  { border-color:var(--lime);  background:rgba(176,255,0,.06); }
+  .stat-card.orange{ border-color:var(--orange);background:rgba(255,107,0,.07); }
+
+  .stat-label { font-size: .62rem; letter-spacing:3px; text-transform:uppercase; margin-bottom:6px; opacity:.75; }
+  .stat-card.pink  .stat-label { color:var(--pink); }
+  .stat-card.cyan  .stat-label { color:var(--cyan); }
+  .stat-card.lime  .stat-label { color:var(--lime); }
+  .stat-card.orange .stat-label { color:var(--orange); }
+
+  .stat-val { font-family:'Bungee',cursive; font-size:1.2rem; color:#fff; line-height:1.1; }
+  .stat-sub { font-size:.72rem; color:rgba(255,255,255,.45); margin-top:5px; line-height:1.5; }
+
+  .bpm-bar { margin-top:8px; background:rgba(255,255,255,.1); border-radius:3px; height:5px; overflow:hidden; }
+  .bpm-fill { height:100%; background:linear-gradient(90deg,var(--pink),var(--orange)); border-radius:3px; width:0; transition:width 1.5s cubic-bezier(.34,1.56,.64,1); }
+
+  /* ── RECOMMENDATION ── */
+  .rec-outer {
+    border-radius: 22px; padding: 26px;
+    position: relative; overflow: hidden;
+    animation: fadeUp .55s ease .3s both;
+    margin-bottom: 18px;
+    background: linear-gradient(#07071a,#07071a) padding-box,
+      linear-gradient(135deg,var(--pink),var(--cyan),var(--lime),var(--purple)) border-box;
+    border: 3px solid transparent;
+  }
+
+  .rec-label { font-size:.62rem; letter-spacing:5px; color:var(--yellow); margin-bottom:18px; }
+
+  .rec-inner { display:flex; gap:22px; align-items:flex-start; flex-wrap:wrap; }
+
+  .rec-cover {
+    width:130px; height:130px; border-radius:12px;
+    object-fit:cover; flex-shrink:0;
+    border: 3px solid var(--pink);
+    box-shadow: 0 0 26px rgba(255,0,110,.45);
+    transition: transform .3s;
+  }
+
+  .rec-cover:hover { transform: scale(1.05) rotate(2deg); }
+
+  .rec-placeholder {
+    width:130px; height:130px; border-radius:12px; flex-shrink:0;
+    background: linear-gradient(135deg,rgba(255,0,110,.25),rgba(191,0,255,.25));
+    border: 3px solid var(--pink);
+    display:flex; align-items:center; justify-content:center;
+    font-size:3rem;
+  }
+
+  .rec-body { flex:1; min-width:180px; }
+  .rec-title { font-family:'Bungee',cursive; font-size:1.5rem; color:#fff; line-height:1.1; }
+  .rec-artist { font-family:'Permanent Marker',cursive; font-size:1rem; color:var(--pink); margin:5px 0 12px; text-shadow:0 0 16px rgba(255,0,110,.4); }
+
+  .tags { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:12px; }
+  .tag { padding:3px 11px; border-radius:20px; font-size:.68rem; border:1px solid; }
+  .tag.g  { border-color:var(--pink);  color:var(--pink);  background:rgba(255,0,110,.1); }
+  .tag.b  { border-color:var(--cyan);  color:var(--cyan);  background:rgba(0,245,255,.1); }
+  .tag.e  { border-color:var(--lime);  color:var(--lime);  background:rgba(176,255,0,.1); }
+  .tag.m  { border-color:var(--orange);color:var(--orange);background:rgba(255,107,0,.1); }
+
+  .rec-reason {
+    font-size:.78rem; color:rgba(255,255,255,.62);
+    line-height:1.65; margin-bottom:18px;
+    border-left:3px solid var(--cyan); padding-left:12px;
+  }
+
+  .platform-btns { display:flex; gap:12px; flex-wrap:wrap; }
+
+  .btn-pl {
+    display:inline-flex; align-items:center; gap:8px;
+    padding:10px 20px; border-radius:50px;
+    font-family:'Bungee',cursive; font-size:.82rem;
+    text-decoration:none; border:2px solid;
+    transition:all .25s; cursor:pointer;
+  }
+
+  .btn-yt { border-color:#f00; color:#f55; background:rgba(255,0,0,.1); }
+  .btn-yt:hover { box-shadow:0 0 22px rgba(255,0,0,.5); transform:translateY(-2px); }
+  .btn-sp { border-color:#1ed760; color:#1ed760; background:rgba(30,215,96,.1); }
+  .btn-sp:hover { box-shadow:0 0 22px rgba(30,215,96,.5); transform:translateY(-2px); }
+
+  .btn-reset {
+    display:block; margin:0 auto;
+    background:transparent;
+    border:2px solid rgba(255,255,255,.18);
+    color:rgba(255,255,255,.42);
+    font-family:'Share Tech Mono',monospace;
+    font-size:.78rem; padding:10px 24px;
+    border-radius:50px; cursor:pointer;
+    transition:all .25s;
+  }
+
+  .btn-reset:hover { border-color:var(--pink); color:var(--pink); }
+
+  /* ── API KEY BANNER ── */
+  .api-missing {
+    display: none;
+    background: rgba(255,107,0,.12);
+    border: 2px solid var(--orange);
+    border-radius: 12px; padding: 18px 22px;
+    margin: 16px 0; color: var(--orange);
+    font-size: .82rem; line-height: 1.7;
+    text-align: center;
+  }
+
+  .api-missing.show { display: block; }
+  .api-missing strong { color: var(--yellow); }
+  .api-missing code { background: rgba(255,255,255,.08); padding: 1px 6px; border-radius:4px; font-size:.85em; }
+
+  /* corner deco */
+  .deco { position:fixed; font-family:'Bungee',cursive; font-size:.58rem; letter-spacing:2px; opacity:.12; pointer-events:none; z-index:999; }
+  .dtl { top:12px; left:12px; color:var(--cyan); }
+  .dtr { top:12px; right:12px; color:var(--pink); }
+  .dbl { bottom:12px; left:12px; color:var(--lime); }
+  .dbr { bottom:12px; right:12px; color:var(--orange); }
+</style>
+</head>
+<body>
+
+<div class="deco dtl">SONIC DNA v2.0</div>
+<div class="deco dtr">[ MUSIC AI ]</div>
+<div class="deco dbl">ANTHROPIC POWERED</div>
+<div class="deco dbr">© SONIC DNA</div>
+
+<div class="wrapper">
+  <header>
+    <div class="logo-top">▶ MUSIC INTELLIGENCE SYSTEM ◀</div>
+    <h1>SONIC DNA</h1>
+    <div class="subtitle">🎵 Analizza il tuo gusto musicale 🎵</div>
+    <div>
+      <div class="counter-badge">
+        CANZONI INSERITE: <span class="counter-num" id="cnt">0</span> / 10
+      </div>
+    </div>
+  </header>
+
+  <!-- API KEY MANCANTE -->
+  <div class="api-missing" id="apiMissing">
+    ⚠️ <strong>API Key Anthropic non configurata!</strong><br>
+    Aggiungi la variabile d'ambiente <code>ANTHROPIC_API_KEY</code> nel tuo servizio di hosting,
+    poi riavvia il server.<br>
+    <small style="opacity:.7">Ottieni la tua key su <strong>console.anthropic.com</strong></small>
+  </div>
+
+  <!-- SEARCH -->
+  <div class="panel" data-label="// CERCA E AGGIUNGI CANZONI">
+    <div class="search-wrap">
+      <input type="text" class="search-input" id="si"
+             placeholder="🔍  Cerca una canzone... (es: Blinding Lights)"
+             autocomplete="off">
+      <div class="ac-list" id="ac"></div>
+    </div>
+    <div class="songs-grid" id="sg"></div>
+    <div class="error-msg" id="el">⚠️ Hai già 10 canzoni! Rimuovine qualcuna prima.</div>
+  </div>
+
+  <!-- ANALYZE -->
+  <div class="analyze-section">
+    <button class="btn-analyze" id="abtn" disabled>⚡ ANALIZZA IL MIO DNA SONORO ⚡</button>
+    <div class="hint" id="hint">Inserisci almeno 3 canzoni per iniziare l'analisi</div>
+  </div>
+
+  <!-- LOADING -->
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <div class="loading-txt" id="ltxt">Analisi del DNA sonoro in corso...</div>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="results" id="results">
+    <div class="section-hdr">[ 02 ] — ANALISI DEL TUO PROFILO SONORO</div>
+    <div class="analysis-grid" id="ag"></div>
+    <div class="section-hdr" style="margin-top:22px;">[ 03 ] — IL TUO PROSSIMO ASCOLTO</div>
+    <div class="rec-outer" id="rw"></div>
+    <button class="btn-reset" id="rb">↺ RICOMINCIA DA CAPO</button>
+  </div>
+</div>
+
+<script>
+const songs = [];
+const MAX = 10, MIN = 3;
+const $ = id => document.getElementById(id);
+
+let sTimer = null;
+
+// ── SEARCH ──
+$('si').addEventListener('input', () => {
+  const q = $('si').value.trim();
+  clearTimeout(sTimer);
+  $('el').classList.remove('show');
+  if (q.length < 2) { $('ac').classList.remove('open'); return; }
+  if (songs.length >= MAX) { $('el').classList.add('show'); $('ac').classList.remove('open'); return; }
+  sTimer = setTimeout(() => fetchAC(q), 330);
+});
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.search-wrap')) $('ac').classList.remove('open');
+});
+
+async function fetchAC(q) {
+  try {
+    const r = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=6`);
+    const d = await r.json();
+    if (!d.results?.length) { $('ac').classList.remove('open'); return; }
+
+    $('ac').innerHTML = '';
+    d.results.slice(0, 5).forEach(item => {
+      const added = songs.some(s => s.id === item.trackId);
+      const div = document.createElement('div');
+      div.className = 'ac-item' + (added ? ' added' : '');
+      div.innerHTML = `
+        <img class="ac-thumb" src="${item.artworkUrl60}" onerror="this.style.background='#1a1a3a'" alt="">
+        <div>
+          <div class="ac-name">${item.trackName}</div>
+          <div class="ac-sub">${item.artistName} — ${item.collectionName || ''}</div>
+        </div>
+        ${added ? '<span class="ac-check">✓</span>' : ''}`;
+      if (!added) div.onclick = () => addSong(item);
+      $('ac').appendChild(div);
+    });
+
+    $('ac').classList.add('open');
+  } catch(e) { console.error('Autocomplete error:', e); }
+}
+
+// ── ADD/REMOVE ──
+function addSong(item) {
+  if (songs.length >= MAX || songs.some(s => s.id === item.trackId)) return;
+  songs.push({
+    id: item.trackId,
+    title: item.trackName,
+    artist: item.artistName,
+    album: item.collectionName || '',
+    artwork: (item.artworkUrl100 || '').replace('100x100', '300x300'),
+    thumb: item.artworkUrl60 || item.artworkUrl100,
+    year: item.releaseDate ? new Date(item.releaseDate).getFullYear() : 'N/A',
+    genre: item.primaryGenreName || 'N/A'
+  });
+  renderCards(); $('si').value = ''; $('ac').classList.remove('open');
+  updateUI();
+}
+
+function removeSong(i) {
+  songs.splice(i, 1); renderCards(); updateUI(); $('el').classList.remove('show');
+}
+
+function renderCards() {
+  const g = $('sg'); g.innerHTML = '';
+  songs.forEach((s, i) => {
+    const d = document.createElement('div');
+    d.className = 'song-card';
+    d.style.animationDelay = i * 0.045 + 's';
+    const placeholder = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Crect fill='%230a0a22' width='200' height='200'/%3E%3Ctext y='120' x='55' fill='%2300f5ff' font-size='72'%3E🎵%3C/text%3E%3C/svg%3E`;
+    d.innerHTML = `
+      <img src="${s.artwork || s.thumb}" onerror="this.src='${placeholder}'" alt="${s.title}">
+      <div class="card-overlay">
+        <div class="card-title">${s.title}</div>
+        <div class="card-artist">${s.artist}</div>
+      </div>
+      <div class="card-num">${i + 1}</div>
+      <button class="card-del" onclick="removeSong(${i})">✕</button>`;
+    g.appendChild(d);
+  });
+}
+
+function updateUI() {
+  $('cnt').textContent = songs.length;
+  $('abtn').disabled = songs.length < MIN;
+  $('hint').textContent = songs.length < MIN
+    ? `Inserisci almeno ${MIN} canzoni (mancano ${MIN - songs.length})`
+    : `${songs.length} canzoni pronte — clicca per analizzare!`;
+}
+
+// ── ANALYZE ──
+const MSGS = [
+  'Analisi del DNA sonoro...', 'Decodificando frequenze e ritmi...',
+  'Calcolando pattern musicali...', 'Consultando il cervello AI...',
+  'Trovando la canzone perfetta...', 'Quasi pronto...'
+];
+
+$('abtn').addEventListener('click', async () => {
+  if (songs.length < MIN) return;
+
+  $('results').classList.remove('show');
+  $('loading').classList.add('show');
+  $('abtn').disabled = true;
+  $('apiMissing').classList.remove('show');
+
+  let mi = 0;
+  const iv = setInterval(() => { $('ltxt').textContent = MSGS[++mi % MSGS.length]; }, 1900);
+
+  try {
+    const list = songs.map((s, i) =>
+      `${i+1}. "${s.title}" di ${s.artist} (Album: ${s.album}, Anno: ${s.year}, Genere: ${s.genre})`
+    ).join('\n');
+
+    // ✅ Chiama il PROXY locale — niente CORS!
+    const resp = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{
+          role: 'user',
+          content: `Sei un critico musicale esperto. Analizza queste ${songs.length} canzoni e rispondi SOLO con JSON valido, zero markdown, zero testo extra.
+
+CANZONI:
+${list}
+
+JSON richiesto:
+{
+  "bpm_medio": numero_intero,
+  "bpm_range": "es: 80-130 BPM",
+  "genere_principale": "stringa",
+  "generi_secondari": ["g1","g2"],
+  "stile": "1-2 frasi descrittive",
+  "periodo": "es: 2010-2024",
+  "mood": "una parola chiave",
+  "caratteristiche": ["c1","c2","c3"],
+  "consiglio": {
+    "titolo": "canzone",
+    "artista": "artista DIVERSO da TUTTI quelli in lista",
+    "album": "album se noto",
+    "anno": numero,
+    "genere": "genere",
+    "bpm": numero,
+    "motivo": "2-3 frasi coinvolgenti che spiegano perché si adatta al profilo",
+    "yt_query": "titolo artista official",
+    "sp_query": "titolo artista"
+  }
+}`
+        }]
+      })
+    });
+
+    const data = await resp.json();
+
+    if (data.error) {
+      throw new Error(data.error);
+    }
+
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}: ${JSON.stringify(data)}`);
+    }
+
+    const raw = data.content.map(b => b.text || '').join('').replace(/```json|```/g, '').trim();
+    const result = JSON.parse(raw);
+
+    clearInterval(iv);
+    $('loading').classList.remove('show');
+    renderResult(result);
+    $('results').classList.add('show');
+    $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  } catch (err) {
+    clearInterval(iv);
+    $('loading').classList.remove('show');
+    $('abtn').disabled = false;
+
+    if (err.message.includes('ANTHROPIC_API_KEY')) {
+      $('apiMissing').classList.add('show');
+      $('apiMissing').scrollIntoView({ behavior: 'smooth' });
+    } else {
+      alert('Errore durante l\'analisi:\n' + err.message);
+    }
+    console.error(err);
+  }
+});
+
+function renderResult(r) {
+  const bpm = parseInt(r.bpm_medio) || 120;
+  const pct = Math.min(100, Math.max(0, ((bpm - 60) / 140) * 100));
+
+  $('ag').innerHTML = `
+    <div class="stat-card pink" style="animation-delay:.05s">
+      <div class="stat-label">♩ BPM MEDIO</div>
+      <div class="stat-val">${r.bpm_medio} BPM</div>
+      <div class="stat-sub">${r.bpm_range || ''}</div>
+      <div class="bpm-bar"><div class="bpm-fill" id="bf"></div></div>
+    </div>
+    <div class="stat-card cyan" style="animation-delay:.12s">
+      <div class="stat-label">♫ GENERE</div>
+      <div class="stat-val" style="font-size:.95rem">${r.genere_principale}</div>
+      <div class="stat-sub">${(r.generi_secondari || []).join(' · ')}</div>
+    </div>
+    <div class="stat-card lime" style="animation-delay:.2s">
+      <div class="stat-label">◉ PERIODO</div>
+      <div class="stat-val" style="font-size:.95rem">${r.periodo}</div>
+      <div class="stat-sub">Mood: ${r.mood}</div>
+    </div>
+    <div class="stat-card orange" style="animation-delay:.27s">
+      <div class="stat-label">▲ STILE</div>
+      <div class="stat-val" style="font-size:.82rem;font-family:'Share Tech Mono'">${r.stile}</div>
+      <div class="stat-sub">${(r.caratteristiche || []).join(' · ')}</div>
+    </div>`;
+
+  setTimeout(() => { const b = $('bf'); if (b) b.style.width = pct + '%'; }, 250);
+
+  const c = r.consiglio;
+  const ytUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(c.yt_query || c.titolo + ' ' + c.artista)}`;
+  const spUrl = `https://open.spotify.com/search/${encodeURIComponent(c.sp_query || c.titolo + ' ' + c.artista)}`;
+
+  $('rw').innerHTML = `
+    <div class="rec-label">★ CONSIGLIO PERSONALIZZATO ★</div>
+    <div class="rec-inner">
+      <div id="rc"><div class="rec-placeholder">🎵</div></div>
+      <div class="rec-body">
+        <div class="rec-title">${c.titolo}</div>
+        <div class="rec-artist">${c.artista}</div>
+        <div class="tags">
+          <span class="tag g">🎸 ${c.genere}</span>
+          <span class="tag b">⚡ ${c.bpm} BPM</span>
+          <span class="tag e">📅 ${c.anno}</span>
+          <span class="tag m">✨ ${r.mood}</span>
+        </div>
+        <div class="rec-reason">${c.motivo}</div>
+        <div class="platform-btns">
+          <a href="${ytUrl}" target="_blank" class="btn-pl btn-yt">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M23.5 6.2a3 3 0 00-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6a3 3 0 00-2.1 2.1C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 002.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 002.1-2.1C24 15.9 24 12 24 12s0-3.9-.5-5.8zM9.5 15.6V8.4l6.3 3.6-6.3 3.6z"/>
+            </svg>
+            YOUTUBE
+          </a>
+          <a href="${spUrl}" target="_blank" class="btn-pl btn-sp">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.7 0 12 0zm5.5 17.3c-.2.4-.7.5-1 .3-2.8-1.7-6.4-2.1-10.6-1.1-.4.1-.8-.2-.9-.6-.1-.4.2-.8.6-.9 4.6-1 8.5-.6 11.6 1.3.4.2.5.6.3 1zm1.5-3.3c-.3.4-.8.6-1.3.3-3.2-2-8.1-2.6-11.9-1.4-.5.1-1-.1-1.1-.6-.1-.5.1-1 .6-1.1 4.3-1.3 9.7-.7 13.4 1.6.4.2.5.8.3 1.2zm.1-3.4C15.2 8.4 8.8 8.2 5.2 9.3c-.6.2-1.2-.2-1.4-.7-.2-.6.2-1.2.7-1.4 4.3-1.3 11.3-1 15.7 1.6.5.3.7 1 .4 1.6-.3.4-1 .6-1.5.2z"/>
+            </svg>
+            SPOTIFY
+          </a>
+        </div>
+      </div>
+    </div>`;
+
+  fetchRecCover(c.titolo, c.artista);
+}
+
+async function fetchRecCover(title, artist) {
+  try {
+    const r = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(title+' '+artist)}&media=music&entity=song&limit=1`);
+    const d = await r.json();
+    if (d.results?.[0]?.artworkUrl100) {
+      const src = d.results[0].artworkUrl100.replace('100x100', '300x300');
+      const c = $('rc');
+      if (c) c.innerHTML = `<img class="rec-cover" src="${src}" onerror="this.parentElement.innerHTML='<div class=rec-placeholder>🎵</div>'" alt="${title}">`;
+    }
+  } catch(e) {}
+}
+
+$('rb').addEventListener('click', () => {
+  songs.length = 0; renderCards(); updateUI();
+  $('results').classList.remove('show');
+  $('loading').classList.remove('show');
+  $('abtn').disabled = true;
+  $('si').value = ''; $('el').classList.remove('show');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+</script>
+</body>
+</html>
